@@ -1,0 +1,4 @@
+name,type,location,owner_email,criticality,value,notes
+PC-CHIC-001,poste,Chicoutimi,alice@pme.com,Elevée,4,Comptabilité
+Serveur-API,serveur,Cloud,devops@pme.com,Très élevée,5,Expose /api
+O365,saas,Cloud,it@pme.com,Moyenne,3,Suite bureautique
