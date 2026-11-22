@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('content')
@@ -36,17 +37,35 @@
   <canvas id="incidentsChart" height="80"></canvas>
 </div>
 
-<form method="GET" class="mb-4">
-  <div class="flex gap-2">
-    <input type="text" name="s" value="{{ request('s') }}" placeholder="Rechercher (titre, statut…)" class="flex-1 border rounded px-3 py-2">
-    <select name="severity" class="border rounded px-3 py-2">
-      <option value="">Sévérité</option>
-      @foreach(['Faible','Moyenne','Élevée','Critique'] as $sv)
-        <option value="{{ $sv }}" @selected(request('severity')===$sv)>{{ $sv }}</option>
+<form method="GET" action="{{ route('incidents.index') }}" class="mb-4">
+  <div class="flex flex-wrap gap-2 items-center">
+    <label for="incident-search" class="sr-only">Recherche d'incidents</label>
+    <input id="incident-search" type="text" name="s" value="{{ request('s') }}"
+           placeholder="Rechercher (titre, statut…)" maxlength="190"
+           class="flex-1 min-w-48 border rounded px-3 py-2">
+
+    <label for="incident-status" class="sr-only">Statut</label>
+    <select id="incident-status" name="status" class="border rounded px-3 py-2">
+      <option value="">Tous les statuts</option>
+      @foreach(['Ouvert', 'En cours', 'Résolu'] as $st)
+        <option value="{{ $st }}" @selected(request('status') === $st)>{{ $st }}</option>
       @endforeach
     </select>
-    <button class="btn btn-outline">Rechercher</button>
+
+    <label for="incident-severity" class="sr-only">Criticité</label>
+    <select id="incident-severity" name="severity" class="border rounded px-3 py-2">
+      <option value="">Toutes les criticités</option>
+      @foreach(['Faible', 'Moyenne', 'Élevée', 'Critique'] as $sv)
+        <option value="{{ $sv }}" @selected(request('severity') === $sv)>{{ $sv }}</option>
+      @endforeach
+    </select>
+
+    <button type="submit" class="btn btn-outline">Filtrer</button>
+    <a href="{{ route('incidents.index') }}" class="btn btn-outline">Réinitialiser</a>
   </div>
+  @error('s') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+  @error('status') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+  @error('severity') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
 </form>
 
 <div class="bg-white rounded shadow overflow-x-auto">
