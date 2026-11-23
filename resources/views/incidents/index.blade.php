@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('content')
@@ -34,10 +33,27 @@
 </div>
 
 <div class="bg-white border rounded mb-6 p-4">
-  <canvas id="incidentsChart" height="80"></canvas>
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+    <div>
+      <h2 class="font-semibold">Incidents par jour</h2>
+      <p id="chartPeriodLabel" class="text-sm text-gray-500">Période : {{ $period }}</p>
+      <p id="chartUpdatedAt" class="text-xs text-gray-400" aria-live="polite">Actualisation automatique toutes les 5 minutes</p>
+    </div>
+    <form method="GET" action="{{ route('incidents.index') }}" class="flex items-center gap-2">
+      @if(request()->filled('s')) <input type="hidden" name="s" value="{{ request('s') }}"> @endif
+      @if(request()->filled('status')) <input type="hidden" name="status" value="{{ request('status') }}"> @endif
+      @if(request()->filled('severity')) <input type="hidden" name="severity" value="{{ request('severity') }}"> @endif
+      <label for="chart-period" class="text-sm">Mois</label>
+      <input type="month" id="chart-period" name="period" value="{{ $period }}" class="border rounded px-2 py-2">
+      <button type="submit" class="btn btn-outline">Afficher</button>
+      <a href="{{ route('incidents.index', request()->only(['s', 'status', 'severity'])) }}" class="btn btn-outline">Mois actuel</a>
+    </form>
+  </div>
+  <canvas id="incidentsChart" height="80" role="img" aria-label="Nombre d'incidents par jour du mois sélectionné"></canvas>
 </div>
 
 <form method="GET" action="{{ route('incidents.index') }}" class="mb-4">
+  @if(request()->filled('period')) <input type="hidden" name="period" value="{{ request('period') }}"> @endif
   <div class="flex flex-wrap gap-2 items-center">
     <label for="incident-search" class="sr-only">Recherche d'incidents</label>
     <input id="incident-search" type="text" name="s" value="{{ request('s') }}"
@@ -111,16 +127,61 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-  const ctx = document.getElementById('incidentsChart');
-  const labels = {!! json_encode(collect($series)->pluck('date')) !!};
-  const data   = {!! json_encode(collect($series)->pluck('count')) !!};
-  if (window.Chart && ctx) {
-    new Chart(ctx, {
-      type: 'line',
-      data: { labels, datasets: [{ label: 'Incidents / jour', data }]},
-      options: { scales: { y: { beginAtZero: true } } }
-    });
+  const canvas = document.getElementById('incidentsChart');
+  if (!window.Chart || !canvas) return;
+
+  const initial = @json($series);
+  const selectedPeriod = @json(request('period'));
+  const endpoint = @json(route('incidents.chart-data'));
+  const chart = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: initial.map(item => item.date),
+      datasets: [{
+        label: 'Incidents / jour',
+        data: initial.map(item => item.count),
+        fill: false,
+        tension: 0.2
+      }]
+    },
+    options: {
+      responsive: true,
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+  });
+
+  // Pas de paramètre period : le serveur choisit le mois courant à chaque appel.
+  // Le graphique passe ainsi automatiquement au nouveau mois à minuit.
+  async function refreshChart() {
+    try {
+      const url = new URL(endpoint, window.location.origin);
+      if (selectedPeriod) url.searchParams.set('period', selectedPeriod);
+      const response = await fetch(url.toString(), {
+        headers: { 'Accept': 'application/json' },
+        cache: 'no-store'
+      });
+      if (!response.ok) throw new Error('Erreur HTTP ' + response.status);
+      const payload = await response.json();
+      chart.data.labels = payload.series.map(item => item.date);
+      chart.data.datasets[0].data = payload.series.map(item => item.count);
+      chart.update();
+      document.getElementById('chartPeriodLabel').textContent = 'Période : ' + payload.period;
+      document.getElementById('chartUpdatedAt').textContent =
+        'Mis à jour : ' + new Date(payload.updatedAt).toLocaleString('fr-CA');
+      // Corrige aussi la valeur du sélecteur en cas de passage au nouveau mois.
+      if (!selectedPeriod) document.getElementById('chart-period').value = payload.period;
+    } catch (error) {
+      document.getElementById('chartUpdatedAt').textContent =
+        'Actualisation indisponible — réessayer en rechargeant la page.';
+      console.error('Graphique des incidents :', error);
+    }
   }
+
+  // Actualise le graphique sans interrompre les filtres ni la pagination.
+  setInterval(refreshChart, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshChart();
+  });
 });
 </script>
 @endsection

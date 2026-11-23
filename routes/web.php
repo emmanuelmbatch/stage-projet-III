@@ -46,6 +46,7 @@ Route::post('/settings/thresholds', [SettingController::class, 'thresholdsUpdate
 
 // Incidents
 Route::get('/incidents',           [IncidentController::class, 'index'])->name('incidents.index');
+Route::get('/incidents/chart-data',[IncidentController::class, 'chartData'])->name('incidents.chart-data');
 Route::get('/incidents/create',    [IncidentController::class, 'create'])->name('incidents.create');
 Route::post('/incidents',          [IncidentController::class, 'store'])->name('incidents.store');
 Route::post('/incidents/simulate', [IncidentController::class, 'simulate'])->name('incidents.simulate');
