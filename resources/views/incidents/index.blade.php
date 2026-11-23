@@ -49,7 +49,10 @@
       <a href="{{ route('incidents.index', request()->only(['s', 'status', 'severity'])) }}" class="btn btn-outline">Mois actuel</a>
     </form>
   </div>
-  <canvas id="incidentsChart" height="80" role="img" aria-label="Nombre d'incidents par jour du mois sélectionné"></canvas>
+  <p id="chartEmptyState" class="py-10 text-center text-slate-500{{ $hasIncidents ? ' hidden' : '' }}" @if($hasIncidents) hidden @endif>
+    Aucun incident enregistré pour cette période
+  </p>
+  <canvas id="incidentsChart" height="80" role="img" aria-label="Nombre d'incidents par jour du mois sélectionné" class="{{ $hasIncidents ? '' : 'hidden' }}" @unless($hasIncidents) hidden @endunless></canvas>
 </div>
 
 <form method="GET" action="{{ route('incidents.index') }}" class="mb-4">
@@ -128,7 +131,8 @@
 <script>
 document.addEventListener('DOMContentLoaded', () => {
   const canvas = document.getElementById('incidentsChart');
-  if (!window.Chart || !canvas) return;
+  const emptyState = document.getElementById('chartEmptyState');
+  if (!window.Chart || !canvas || !emptyState) return;
 
   const initial = @json($series);
   const selectedPeriod = @json(request('period'));
@@ -150,6 +154,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  function setChartVisibility(hasIncidents) {
+    emptyState.classList.toggle('hidden', hasIncidents);
+    emptyState.hidden = hasIncidents;
+    canvas.classList.toggle('hidden', !hasIncidents);
+    canvas.hidden = !hasIncidents;
+  }
+
   // Pas de paramètre period : le serveur choisit le mois courant à chaque appel.
   // Le graphique passe ainsi automatiquement au nouveau mois à minuit.
   async function refreshChart() {
@@ -165,6 +176,7 @@ document.addEventListener('DOMContentLoaded', () => {
       chart.data.labels = payload.series.map(item => item.date);
       chart.data.datasets[0].data = payload.series.map(item => item.count);
       chart.update();
+      setChartVisibility(Boolean(payload.hasIncidents));
       document.getElementById('chartPeriodLabel').textContent = 'Période : ' + payload.period;
       document.getElementById('chartUpdatedAt').textContent =
         'Mis à jour : ' + new Date(payload.updatedAt).toLocaleString('fr-CA');

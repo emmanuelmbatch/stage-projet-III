@@ -54,8 +54,11 @@ class IncidentController extends Controller
         $request->validate(['period' => ['nullable', 'date_format:Y-m']]);
         $period = $request->query('period') ?: now()->format('Y-m');
         $series = $this->incidentDailySeries($period);
+        $hasIncidents = $this->seriesHasIncidents($series);
 
-        return view('incidents.index', compact('incidents', 'mttd', 'mtta', 'mttr', 'series', 'period'));
+        return view('incidents.index', compact(
+            'incidents', 'mttd', 'mtta', 'mttr', 'series', 'period', 'hasIncidents'
+        ));
     }
 
     /** Données JSON pour actualiser le graphique sans recharger le tableau. */
@@ -63,11 +66,13 @@ class IncidentController extends Controller
     {
         $request->validate(['period' => ['nullable', 'date_format:Y-m']]);
         $period = $request->query('period') ?: now()->format('Y-m');
+        $series = $this->incidentDailySeries($period);
 
         return response()->json([
             'period' => $period,
             'currentPeriod' => now()->format('Y-m'),
-            'series' => $this->incidentDailySeries($period),
+            'series' => $series,
+            'hasIncidents' => $this->seriesHasIncidents($series),
             'updatedAt' => now()->toIso8601String(),
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
@@ -102,6 +107,18 @@ class IncidentController extends Controller
             $series[] = ['date' => $date, 'count' => (int) ($counts[$date] ?? 0)];
         }
         return $series;
+    }
+
+    /** Vrai si au moins un jour de la série a un incident. */
+    private function seriesHasIncidents(array $series): bool
+    {
+        foreach ($series as $point) {
+            if ((int) ($point['count'] ?? 0) > 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function create()

@@ -75,4 +75,70 @@ class IncidentMonthlyChartTest extends TestCase
         $this->getJson(route('incidents.chart-data', ['period' => '2026-99']))
             ->assertUnprocessable();
     }
+
+    public function test_empty_period_shows_no_incident_message(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-22 15:00:00'));
+        $this->createIncident('2026-10-15 10:00:00');
+
+        $html = $this->get(route('incidents.index', ['period' => '2026-11']))
+            ->assertOk()
+            ->assertSee('Aucun incident enregistré pour cette période')
+            ->getContent();
+
+        // Message visible : pas d'attribut hidden sur l'état vide.
+        $this->assertDoesNotMatchRegularExpression(
+            '/id="chartEmptyState"[^>]*\bhidden\b/',
+            $html
+        );
+        // Canvas conservé pour Chart.js / refresh, mais masqué.
+        $this->assertMatchesRegularExpression(
+            '/id="incidentsChart"[^>]*\bhidden\b/',
+            $html
+        );
+
+        $this->getJson(route('incidents.chart-data', ['period' => '2026-11']))
+            ->assertOk()
+            ->assertJsonPath('hasIncidents', false)
+            ->assertJsonPath('period', '2026-11');
+    }
+
+    public function test_period_with_incidents_hides_empty_message_and_flags_has_incidents(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-22 15:00:00'));
+        $this->createIncident('2026-11-10 10:00:00');
+
+        $html = $this->get(route('incidents.index', ['period' => '2026-11']))
+            ->assertOk()
+            ->getContent();
+
+        // Le texte reste dans le DOM pour le refresh AJAX, mais l'état vide est masqué.
+        $this->assertMatchesRegularExpression(
+            '/id="chartEmptyState"[^>]*\bhidden\b/',
+            $html
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '/id="incidentsChart"[^>]*\bhidden\b/',
+            $html
+        );
+
+        $this->getJson(route('incidents.chart-data', ['period' => '2026-11']))
+            ->assertOk()
+            ->assertJsonPath('hasIncidents', true)
+            ->assertJsonPath('series.9.count', 1);
+    }
+
+    public function test_empty_current_month_without_any_incidents(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-22 15:00:00'));
+
+        $this->get(route('incidents.index'))
+            ->assertOk()
+            ->assertSee('Aucun incident enregistré pour cette période');
+
+        $this->getJson(route('incidents.chart-data'))
+            ->assertOk()
+            ->assertJsonPath('hasIncidents', false)
+            ->assertJsonCount(22, 'series');
+    }
 }
